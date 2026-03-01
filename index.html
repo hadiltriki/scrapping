@@ -1,0 +1,860 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>JobScan — AI Job Matcher</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@300;400;500;600;700;800&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet"/>
+<style>
+:root{
+  --p0:#FF2D7A;--p1:#C3379B;--p2:#7A3FB0;
+  --grad:linear-gradient(135deg,#FF2D7A 0%,#C3379B 50%,#7A3FB0 100%);
+  --green:#16a34a;--red:#dc2626;--amber:#d97706;
+  --bg:#f7f6fc;--white:#fff;--border:#ede8f5;--text:#1a1025;--muted:#6b5c80;--light:#f0ecfa;
+  --r:14px;--sh:0 2px 16px rgba(122,63,176,.10);--sh-lg:0 8px 40px rgba(122,63,176,.18);
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Sora',sans-serif;background:var(--bg);color:var(--text);min-height:100vh}
+::-webkit-scrollbar{width:5px}::-webkit-scrollbar-thumb{background:var(--border);border-radius:10px}
+
+/* ── Header ── */
+.hero{background:var(--white);border-bottom:1px solid var(--border);padding:0 32px;
+  display:flex;align-items:center;justify-content:space-between;height:64px;
+  position:sticky;top:0;z-index:100}
+.logo{font-size:20px;font-weight:800;background:var(--grad);-webkit-background-clip:text;
+  -webkit-text-fill-color:transparent;background-clip:text}
+.hero-sub{font-size:11px;color:var(--muted);font-family:'DM Mono',monospace}
+
+/* ── Layout ── */
+.main{max-width:1300px;margin:0 auto;padding:40px 32px}
+
+/* ── Search card ── */
+.search-card{background:var(--white);border:1px solid var(--border);border-radius:20px;
+  padding:32px 36px;margin-bottom:36px;box-shadow:var(--sh);position:relative;overflow:hidden}
+.search-card::before{content:'';position:absolute;top:0;left:0;right:0;height:3px;background:var(--grad)}
+.field-label{font-size:12px;font-weight:700;color:var(--muted);text-transform:uppercase;
+  letter-spacing:.08em;margin-bottom:8px}
+.cv-textarea{width:100%;min-height:160px;padding:14px 18px;font-size:12px;
+  font-family:'DM Mono',monospace;line-height:1.7;border:1.5px solid var(--border);
+  border-radius:12px;background:var(--bg);color:var(--text);outline:none;resize:vertical;
+  transition:border-color .2s,box-shadow .2s}
+.cv-textarea:focus{border-color:var(--p2);box-shadow:0 0 0 3px rgba(122,63,176,.10);background:var(--white)}
+.cv-textarea::placeholder{color:#b0a0c0;font-style:italic}
+
+/* ── Buttons + chips ── */
+.btn-row{display:flex;align-items:center;gap:14px;margin-top:18px;flex-wrap:wrap}
+.btn-scan{padding:13px 32px;font-size:14px;font-weight:700;font-family:'Sora',sans-serif;
+  color:#fff;background:var(--grad);border:none;border-radius:12px;cursor:pointer;
+  transition:opacity .2s,transform .15s;box-shadow:0 4px 16px rgba(233,47,138,.3)}
+.btn-scan:hover{opacity:.9;transform:translateY(-1px)}
+.btn-scan:disabled{opacity:.5;cursor:not-allowed;transform:none}
+
+.chip-row{display:none;align-items:center;gap:8px;flex-wrap:wrap}
+.chip-row.show{display:flex}
+.chip{display:flex;align-items:center;gap:6px;padding:6px 12px;background:var(--light);
+  border:1px solid rgba(122,63,176,.2);border-radius:8px}
+.chip-lbl{font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.07em;
+  color:var(--muted);font-family:'DM Mono',monospace}
+.chip-val{font-weight:700;color:var(--p2);font-size:12px}
+
+/* ── Progress ── */
+.progress-wrap{margin-top:16px;display:none}
+.progress-wrap.show{display:block}
+.progress-steps{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+.step{display:flex;align-items:center;gap:6px;padding:5px 12px;border-radius:8px;
+  font-size:11px;font-weight:600;font-family:'DM Mono',monospace;border:1px solid var(--border);
+  background:var(--white);color:var(--muted);transition:all .3s}
+.step.active{background:rgba(255,45,122,.07);border-color:rgba(255,45,122,.3);color:var(--p0)}
+.step.done-step{background:rgba(122,63,176,.07);border-color:rgba(122,63,176,.2);color:var(--p2)}
+.step .dot{width:6px;height:6px;border-radius:50%;background:currentColor}
+.step .dot.pulse{animation:pulse 1.2s infinite}
+@keyframes pulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.3;transform:scale(1.5)}}
+
+.src-row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.src-badge{display:flex;align-items:center;gap:5px;padding:4px 10px;border-radius:6px;
+  font-size:11px;font-weight:600;font-family:'DM Mono',monospace;border:1px solid var(--border);
+  background:var(--white);color:var(--muted);transition:all .3s}
+.src-badge.scanning{background:rgba(255,45,122,.07);border-color:rgba(255,45,122,.25);color:var(--p0)}
+.src-badge.done-src{background:rgba(122,63,176,.07);border-color:rgba(122,63,176,.2);color:var(--p2)}
+.enrich-ct{font-size:12px;color:var(--muted);font-family:'DM Mono',monospace}
+.enrich-ct b{color:var(--p1)}
+
+/* ── Results grid ── */
+.results-section{display:none}
+.results-section.show{display:block}
+.grid-header{display:flex;align-items:baseline;justify-content:space-between;margin-bottom:20px}
+.grid-title{font-size:14px;font-weight:700}
+.grid-sub{font-size:12px;color:var(--muted);font-family:'DM Mono',monospace}
+.jobs-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;align-items:start}
+@media(max-width:1100px){.jobs-grid{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:680px){.jobs-grid{grid-template-columns:1fr}}
+
+/* ── State placeholders ── */
+.state-card{grid-column:1/-1;text-align:center;padding:80px 20px;color:var(--muted)}
+.state-icon{font-size:48px;margin-bottom:16px}
+.state-ttl{font-size:15px;font-weight:600;margin-bottom:6px;color:var(--text)}
+.state-sub{font-size:13px;line-height:1.6}
+.state-spinner{display:flex;justify-content:center;gap:6px;margin-bottom:20px}
+.state-spinner span{width:8px;height:8px;border-radius:50%;background:var(--p1);animation:bounce .9s ease-in-out infinite}
+.state-spinner span:nth-child(2){animation-delay:.15s}
+.state-spinner span:nth-child(3){animation-delay:.3s}
+@keyframes bounce{0%,100%{transform:translateY(0);opacity:.5}50%{transform:translateY(-10px);opacity:1}}
+
+/* ── Job card ── */
+.job-card{background:var(--white);border:1px solid var(--border);border-radius:var(--r);
+  padding:18px;cursor:pointer;transition:transform .2s,box-shadow .2s,border-color .2s;
+  animation:cardIn .35s ease forwards;opacity:0;transform:translateY(16px);
+  position:relative;overflow:hidden}
+@keyframes cardIn{to{opacity:1;transform:translateY(0)}}
+.job-card::before{content:'';position:absolute;top:0;left:0;right:0;height:2px;
+  background:var(--grad);opacity:0;transition:opacity .2s}
+.job-card:hover{transform:translateY(-3px);box-shadow:var(--sh-lg);border-color:rgba(156,58,165,.2)}
+.job-card:hover::before{opacity:1}
+
+.card-src{position:absolute;top:10px;right:10px;font-size:9px;font-weight:700;
+  font-family:'DM Mono',monospace;padding:2px 7px;border-radius:4px;text-transform:uppercase}
+.card-src.aijobs{background:rgba(255,45,122,.08);color:var(--p0)}
+.card-src.remoteok{background:rgba(122,63,176,.08);color:var(--p2)}
+
+.card-hdr{display:flex;gap:11px;align-items:flex-start;margin-bottom:10px}
+.card-av{width:36px;height:36px;border-radius:9px;flex-shrink:0;display:flex;
+  align-items:center;justify-content:center;font-weight:800;font-size:14px;
+  color:#fff;background:var(--grad)}
+.card-ttls{flex:1;min-width:0}
+.card-title{font-size:13px;font-weight:700;line-height:1.35;display:-webkit-box;
+  -webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;margin-bottom:2px}
+.card-co{font-size:11px;color:var(--muted);font-weight:500}
+.card-sal{font-size:12px;font-weight:600;color:var(--amber);margin-bottom:6px}
+.card-sal.na{color:var(--muted);font-weight:400}
+.card-meta{font-size:11px;color:var(--muted);display:flex;align-items:center;
+  gap:6px;flex-wrap:wrap;margin-bottom:10px}
+.card-rem{color:var(--p1);font-weight:600}
+
+/* ── Score bars on card ── */
+.card-scores{border-top:1px solid var(--border);padding-top:10px;
+  display:flex;flex-direction:column;gap:7px;margin-bottom:10px}
+.score-row{display:flex;align-items:center;gap:8px}
+.score-lbl{font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;
+  color:var(--muted);font-family:'DM Mono',monospace;width:58px;flex-shrink:0}
+.score-bar{flex:1;height:4px;background:var(--light);border-radius:2px;overflow:hidden}
+.score-fill{height:100%;border-radius:2px;transition:width .55s cubic-bezier(.34,1.2,.64,1)}
+.score-num{font-size:12px;font-weight:800;font-family:'DM Mono',monospace;
+  min-width:46px;text-align:right}
+
+/* ── Skills gap on card ── */
+.card-gap{border-top:1px solid var(--border);padding-top:10px}
+.gap-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px}
+.gap-lbl{font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;
+  color:var(--muted);font-family:'DM Mono',monospace}
+.gap-cov{font-size:10px;font-weight:700;font-family:'DM Mono',monospace}
+.gap-bar-wrap{height:3px;background:var(--light);border-radius:2px;overflow:hidden;margin-bottom:8px}
+.gap-bar-fill{height:100%;background:linear-gradient(90deg,var(--green),#22c55e);
+  border-radius:2px;transition:width .6s ease}
+.gap-pills{display:flex;flex-wrap:wrap;gap:4px}
+.gpill{font-size:9px;font-weight:700;padding:2px 7px;border-radius:4px;
+  font-family:'DM Mono',monospace;white-space:nowrap}
+.gpill.miss{background:rgba(220,38,38,.08);color:var(--red);border:1px solid rgba(220,38,38,.2)}
+.gpill.have{background:rgba(22,163,74,.08);color:var(--green);border:1px solid rgba(22,163,74,.2)}
+.gpill.more{background:var(--light);color:var(--muted);border:1px solid var(--border)}
+
+/* ── Modal ── */
+.mbkg{position:fixed;inset:0;background:rgba(20,10,35,.55);backdrop-filter:blur(10px);
+  z-index:1000;display:flex;align-items:center;justify-content:center;
+  padding:20px;animation:fadeIn .2s;overflow-y:auto}
+@keyframes fadeIn{from{opacity:0}to{opacity:1}}
+.mbox{background:var(--white);border-radius:20px;width:100%;max-width:740px;
+  max-height:92vh;overflow-y:auto;
+  animation:modalIn .25s cubic-bezier(.34,1.56,.64,1);
+  box-shadow:0 24px 80px rgba(20,10,35,.35)}
+@keyframes modalIn{from{opacity:0;transform:scale(.92) translateY(16px)}to{opacity:1;transform:scale(1)}}
+
+.mtop{padding:22px 24px 0;position:sticky;top:0;background:var(--white);
+  z-index:2;border-radius:20px 20px 0 0}
+.mtop-inner{display:flex;gap:14px;align-items:flex-start;margin-bottom:14px}
+.m-left{flex:1;min-width:0}
+.m-title{font-size:16px;font-weight:800;line-height:1.3}
+.m-co{font-size:12px;color:var(--muted);margin-top:3px}
+.m-scores{display:flex;gap:8px;flex-shrink:0}
+.msbox{display:flex;flex-direction:column;align-items:center;gap:3px;
+  padding:10px 14px;border-radius:12px;border:1px solid var(--border);
+  background:var(--bg);min-width:70px}
+.msbox.ai{background:var(--light);border-color:rgba(122,63,176,.2)}
+.ms-num{font-size:22px;font-weight:800;font-family:'DM Mono',monospace;line-height:1}
+.ms-bar{width:48px;height:3px;background:rgba(0,0,0,.08);border-radius:2px;overflow:hidden}
+.ms-fill{height:100%;background:var(--grad);transition:width .4s}
+.ms-lbl{font-size:9px;color:var(--muted);font-family:'DM Mono',monospace;
+  text-align:center;letter-spacing:.04em;margin-top:1px}
+
+.m-rec{display:flex;align-items:flex-start;gap:10px;padding:10px 14px;
+  border-radius:10px;margin-bottom:14px;font-size:12px;font-weight:500;line-height:1.5}
+.m-rec.good{background:rgba(122,63,176,.06);border:1px solid rgba(122,63,176,.2);color:var(--p2)}
+.m-rec.warn{background:#fff7ed;border:1px solid #fed7aa;color:#c2410c}
+.m-rec-icon{font-size:16px;flex-shrink:0;margin-top:1px}
+.mdiv{height:1px;background:var(--border)}
+.mbody{padding:18px 24px}
+
+/* ── Info grid in modal ── */
+.info-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:16px}
+@media(max-width:500px){.info-grid{grid-template-columns:1fr}}
+.iitem{background:var(--bg);border:1px solid var(--border);border-radius:10px;padding:10px 13px}
+.ilbl{font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.08em;
+  color:var(--muted);margin-bottom:4px}
+.ival{font-size:13px;font-weight:600;color:var(--text);line-height:1.4}
+.ival.sal{color:var(--amber)}.ival.rem{color:var(--p1)}
+.ival.exp-n{color:var(--green)}.ival.exp-y{color:var(--red)}
+
+/* ── Sections in modal ── */
+.sec-lbl{font-size:11px;font-weight:700;text-transform:uppercase;
+  letter-spacing:.08em;color:var(--muted);margin-bottom:7px}
+.pills-wrap{display:flex;flex-wrap:wrap;gap:5px;margin-bottom:14px}
+.pill{font-size:11px;padding:3px 9px;border-radius:5px;font-weight:600;font-family:'DM Mono',monospace}
+.pill.req{background:rgba(255,45,122,.07);color:var(--p0);border:1px solid rgba(255,45,122,.2)}
+.pill.bon{background:rgba(122,63,176,.07);color:var(--p2);border:1px solid rgba(122,63,176,.2)}
+.pill.tag{background:var(--light);color:var(--muted);border:1px solid var(--border)}
+.desc-box{background:var(--bg);border:1px solid var(--border);border-radius:10px;
+  padding:13px;font-size:12px;line-height:1.75;color:var(--muted);
+  max-height:180px;overflow-y:auto;margin-bottom:14px;
+  white-space:pre-wrap;font-family:'DM Mono',monospace}
+
+/* ── Skills gap section in modal ── */
+.m-gap-box{background:var(--bg);border:1px solid var(--border);border-radius:12px;
+  padding:14px 16px;margin-bottom:14px}
+.m-gap-title{font-size:11px;font-weight:700;text-transform:uppercase;
+  letter-spacing:.08em;color:var(--muted);margin-bottom:10px}
+.m-gap-cov-row{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+.m-gap-cov-bar{flex:1;height:6px;background:rgba(0,0,0,.07);border-radius:3px;overflow:hidden}
+.m-gap-cov-fill{height:100%;background:linear-gradient(90deg,var(--green),#22c55e);
+  border-radius:3px;transition:width .5s ease}
+.m-gap-cov-txt{font-size:12px;font-weight:800;font-family:'DM Mono',monospace;
+  min-width:40px;text-align:right}
+.m-gap-row{margin-bottom:8px}
+.m-gap-row-lbl{font-size:10px;font-weight:700;font-family:'DM Mono',monospace;
+  margin-bottom:5px;display:flex;align-items:center;gap:6px}
+.m-gap-row-lbl .dot{width:7px;height:7px;border-radius:50%}
+.dot-miss{background:var(--red)}.dot-have{background:var(--green)}
+.m-gap-pills{display:flex;flex-wrap:wrap;gap:5px}
+.mpill{font-size:11px;font-weight:600;padding:3px 9px;border-radius:5px;
+  font-family:'DM Mono',monospace}
+.mpill.miss{background:rgba(220,38,38,.08);color:var(--red);border:1px solid rgba(220,38,38,.2)}
+.mpill.have{background:rgba(22,163,74,.08);color:var(--green);border:1px solid rgba(22,163,74,.2)}
+
+/* ── Modal footer ── */
+.mfoot{display:flex;gap:8px;padding:14px 24px 20px;border-top:1px solid var(--border);
+  position:sticky;bottom:0;background:var(--white);border-radius:0 0 20px 20px}
+.btn-apply{flex:1;padding:12px;font-size:13px;font-weight:700;font-family:'Sora',sans-serif;
+  color:#fff;background:var(--grad);border:none;border-radius:11px;cursor:pointer;
+  text-decoration:none;text-align:center;box-shadow:0 4px 16px rgba(233,47,138,.3);
+  display:flex;align-items:center;justify-content:center}
+.btn-apply:hover{opacity:.9}
+.btn-skip{padding:12px 18px;font-size:13px;font-weight:600;color:var(--muted);
+  background:transparent;border:1.5px solid var(--border);border-radius:11px;cursor:pointer}
+.btn-skip:hover{background:var(--bg)}
+
+/* ── Toasts ── */
+.toasts{position:fixed;bottom:24px;right:24px;z-index:2000;display:flex;flex-direction:column;gap:8px}
+.toast{background:var(--white);border:1px solid var(--border);border-left:3px solid var(--p1);
+  border-radius:10px;padding:10px 14px;font-size:12px;font-weight:500;color:var(--text);
+  box-shadow:var(--sh-lg);animation:toastIn .3s ease;max-width:320px}
+@keyframes toastIn{from{opacity:0;transform:translateX(20px)}to{opacity:1;transform:translateX(0)}}
+</style>
+</head>
+<body>
+
+<header class="hero">
+  <div class="logo">JobScan</div>
+  <div class="hero-sub">aijobs.ai · remoteok.com · AI matching + Skills gap</div>
+</header>
+
+<main class="main">
+
+  <!-- ── Search card ────────────────────────────────────────────────────── -->
+  <div class="search-card">
+    <div class="field-label">Your CV / Resume</div>
+    <textarea id="inp-cv" class="cv-textarea"
+      placeholder="Paste your full CV here...
+
+• Work experience, job titles, companies
+• Technical skills: Python, SQL, Docker...
+• Education, certifications
+• Projects and achievements
+
+The AI extracts your profile, scores each job, and shows which skills you're missing."></textarea>
+
+    <div class="btn-row">
+      <button id="scan-btn" class="btn-scan" onclick="startScan()">🔍 Analyze my CV</button>
+      <div id="chip-row" class="chip-row">
+        <div class="chip">
+          <span class="chip-lbl">Role</span>
+          <span class="chip-val" id="chip-role">—</span>
+        </div>
+        <div class="chip">
+          <span class="chip-lbl">Level</span>
+          <span class="chip-val" id="chip-seniority">—</span>
+        </div>
+        <div class="chip" id="chip-skills-box" style="display:none">
+          <span class="chip-lbl">Skills</span>
+          <span class="chip-val" id="chip-skills">—</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Progress -->
+    <div id="progress-wrap" class="progress-wrap">
+      <div class="progress-steps">
+        <div class="step" id="step-title"> <span class="dot"></span> Extracting title</div>
+        <div class="step" id="step-struct"><span class="dot"></span> Structuring CV</div>
+        <div class="step" id="step-scrape"><span class="dot"></span> Scraping jobs</div>
+        <div class="step" id="step-enrich"><span class="dot"></span> Enriching &amp; scoring</div>
+      </div>
+      <div class="src-row">
+        <span id="src-ai"  class="src-badge" style="display:none">aijobs.ai</span>
+        <span id="src-rok" class="src-badge" style="display:none">remoteok</span>
+        <span id="enrich-ct" class="enrich-ct" style="display:none">Enriched: <b id="n-enr">0</b></span>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── Results grid ──────────────────────────────────────────────────── -->
+  <div id="results" class="results-section">
+    <div class="grid-header">
+      <div class="grid-title">Matched jobs</div>
+      <div id="g-sub" class="grid-sub">enrichment in progress…</div>
+    </div>
+    <div id="grid" class="jobs-grid">
+      <div class="state-card">
+        <div class="state-spinner"><span></span><span></span><span></span></div>
+        <div class="state-ttl">Full enrichment in progress</div>
+        <div class="state-sub">Jobs appear here after AI scoring + skills gap analysis.<br>Each card is complete when shown.</div>
+      </div>
+    </div>
+  </div>
+
+</main>
+
+<!-- ── Modal ─────────────────────────────────────────────────────────────── -->
+<div id="mbkg" class="mbkg" style="display:none" onclick="closeBkg(event)">
+  <div class="mbox">
+
+    <div class="mtop">
+      <div class="mtop-inner">
+        <div class="m-left">
+          <div class="m-title" id="m-title"></div>
+          <div class="m-co"    id="m-co"></div>
+        </div>
+        <div class="m-scores">
+          <div class="msbox ai" id="m-ai-box" style="display:none">
+            <div class="ms-num" id="m-ai-num">—</div>
+            <div class="ms-bar"><div class="ms-fill" id="m-ai-fill" style="width:0"></div></div>
+            <div class="ms-lbl">🧠 AI Match</div>
+          </div>
+          <div class="msbox">
+            <div class="ms-num" id="m-cos-num">—</div>
+            <div class="ms-bar"><div class="ms-fill" id="m-cos-fill" style="width:0"></div></div>
+            <div class="ms-lbl">Title cosine</div>
+          </div>
+        </div>
+      </div>
+      <div id="m-rec" class="m-rec"></div>
+      <div class="mdiv"></div>
+    </div>
+
+    <div class="mbody">
+
+      <!-- Info grid -->
+      <div class="info-grid">
+        <div class="iitem"><div class="ilbl">💰 Salary</div>    <div class="ival sal" id="m-sal"></div></div>
+        <div class="iitem"><div class="ilbl">📍 Location</div>  <div class="ival"     id="m-loc"></div></div>
+        <div class="iitem"><div class="ilbl">🌍 Remote</div>    <div class="ival rem" id="m-rem"></div></div>
+        <div class="iitem"><div class="ilbl">📄 Contract</div>  <div class="ival"     id="m-con"></div></div>
+        <div class="iitem"><div class="ilbl">⏱ Experience</div><div class="ival"     id="m-exp"></div></div>
+        <div class="iitem"><div class="ilbl">🎓 Education</div> <div class="ival"     id="m-edu"></div></div>
+        <div class="iitem"><div class="ilbl">📅 Posted</div>    <div class="ival"     id="m-pub"></div></div>
+        <div class="iitem"><div class="ilbl">🔴 Expired</div>   <div class="ival"     id="m-expd"></div></div>
+      </div>
+
+      <!-- ── Skills Gap section in modal ── -->
+      <div id="m-gap-sec" style="display:none">
+        <div class="m-gap-box">
+          <div class="m-gap-title">📊 Skills Gap Analysis</div>
+
+          <!-- Coverage bar -->
+          <div class="m-gap-cov-row">
+            <div class="m-gap-cov-bar">
+              <div class="m-gap-cov-fill" id="m-gap-cov-fill" style="width:0"></div>
+            </div>
+            <div class="m-gap-cov-txt" id="m-gap-cov-txt">—</div>
+          </div>
+
+          <!-- Missing skills -->
+          <div class="m-gap-row" id="m-gap-miss-row" style="display:none">
+            <div class="m-gap-row-lbl">
+              <span class="dot dot-miss"></span>
+              Skills to learn — <span id="m-gap-miss-count">0</span> missing
+            </div>
+            <div class="m-gap-pills" id="m-gap-miss"></div>
+          </div>
+
+          <!-- Matched skills -->
+          <div class="m-gap-row" id="m-gap-have-row" style="display:none">
+            <div class="m-gap-row-lbl">
+              <span class="dot dot-have"></span>
+              Skills you have — <span id="m-gap-have-count">0</span> matched
+            </div>
+            <div class="m-gap-pills" id="m-gap-have"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Tags -->
+      <div id="sec-tags" style="display:none">
+        <div class="sec-lbl">🏷 Tags</div>
+        <div class="pills-wrap" id="m-tags"></div>
+      </div>
+      <!-- Required skills -->
+      <div id="sec-req" style="display:none">
+        <div class="sec-lbl">✅ Required skills</div>
+        <div class="pills-wrap" id="m-req"></div>
+      </div>
+      <!-- Bonus skills -->
+      <div id="sec-bon" style="display:none">
+        <div class="sec-lbl">⭐ Bonus skills</div>
+        <div class="pills-wrap" id="m-bon"></div>
+      </div>
+      <!-- Description -->
+      <div id="sec-desc" style="display:none">
+        <div class="sec-lbl" style="margin-bottom:8px">📝 Description</div>
+        <div class="desc-box" id="m-desc"></div>
+      </div>
+
+    </div>
+
+    <div class="mfoot">
+      <a id="m-apply" href="#" target="_blank" class="btn-apply">Apply →</a>
+      <button class="btn-skip" onclick="closeModal()">Dismiss</button>
+    </div>
+  </div>
+</div>
+
+<div class="toasts" id="toasts"></div>
+
+<script>
+// ── State ─────────────────────────────────────────────────────────────────────
+const GOOD = 65;   // % threshold for "recommended"
+let jobsMap = {}, jobCount = 0, enrichCount = 0;
+let scanning = false, abortCtrl = null, gridFirstJob = false;
+
+const $ = id => document.getElementById(id);
+
+// ── Colors ────────────────────────────────────────────────────────────────────
+function scoreColor(pct) {
+  if (pct >= 75) return '#7A3FB0';
+  if (pct >= 60) return '#C3379B';
+  if (pct >= 45) return '#FF2D7A';
+  return '#f59e0b';
+}
+function covColor(cov) {  // coverage 0..1
+  if (cov >= 0.7) return '#16a34a';
+  if (cov >= 0.4) return '#d97706';
+  return '#dc2626';
+}
+
+// ── Progress helpers ──────────────────────────────────────────────────────────
+function setStep(id, state) {
+  const el = $(id); if (!el) return;
+  el.className = 'step ' + state;
+  const dot = el.querySelector('.dot');
+  if (dot) dot.className = 'dot' + (state === 'active' ? ' pulse' : '');
+}
+function showSrc(id, state, lbl) {
+  const el = $(id); if (!el) return;
+  el.style.display = '';
+  el.className     = 'src-badge ' + state;
+  el.innerHTML     = (state === 'scanning'
+    ? '<span class="dot pulse" style="background:currentColor"></span> ' : '✓ ') + lbl;
+}
+function toast(msg) {
+  const t = document.createElement('div');
+  t.className = 'toast'; t.textContent = msg;
+  $('toasts').appendChild(t);
+  setTimeout(() => t.remove(), 3800);
+}
+
+// ── Render card ───────────────────────────────────────────────────────────────
+function renderCard(job) {
+  if (!gridFirstJob) { $('grid').innerHTML = ''; gridFirstJob = true; }
+
+  const card = document.createElement('div');
+  card.className   = 'job-card';
+  card.dataset.url = job.url;
+  card.onclick     = () => openModal(job);
+
+  const init   = (job.company || job.title || '?').charAt(0).toUpperCase();
+  const src    = job.source === 'aijobs' ? 'aijobs' : 'remoteok';
+  const srcLbl = job.source === 'aijobs' ? 'AIJobs' : 'RemoteOK';
+
+  // Scores
+  const hasAI  = typeof job.match_score === 'number' && job.match_score >= 0;
+  const aiPct  = hasAI ? Math.round(job.match_score * 100) : null;
+  const cosPct = Math.round((job.cosine || 0) * 100);
+
+  let scoresHtml;
+  if (hasAI) {
+    const aiCol  = scoreColor(aiPct);
+    const cosCol = scoreColor(cosPct);
+    scoresHtml = `
+      <div class="card-scores">
+        <div class="score-row">
+          <span class="score-lbl">🧠 AI</span>
+          <div class="score-bar"><div class="score-fill" style="width:${aiPct}%;background:${aiCol}"></div></div>
+          <span class="score-num" style="color:${aiCol}">${job.match_score_display}%</span>
+        </div>
+        <div class="score-row">
+          <span class="score-lbl">Cosine</span>
+          <div class="score-bar"><div class="score-fill" style="width:${cosPct}%;background:${cosCol}"></div></div>
+          <span class="score-num" style="color:${cosCol};font-size:10px">${job.cosine_display}%</span>
+        </div>
+      </div>`;
+  } else {
+    const cosCol = scoreColor(cosPct);
+    scoresHtml = `
+      <div class="card-scores">
+        <div class="score-row">
+          <span class="score-lbl">Cosine</span>
+          <div class="score-bar"><div class="score-fill" style="width:${cosPct}%;background:${cosCol}"></div></div>
+          <span class="score-num" style="color:${cosCol}">${job.cosine_display}%</span>
+        </div>
+      </div>`;
+  }
+
+  // Skills gap on card
+  const missing  = job.gap_missing || [];
+  const matched  = job.gap_matched || [];
+  const coverage = job.gap_coverage ?? 1.0;
+  const total    = job.gap_total || 0;
+  const covPct   = Math.round(coverage * 100);
+  const covCol   = covColor(coverage);
+
+  let gapHtml = '';
+  if (total > 0) {
+    // Show up to 3 missing (red) then up to 2 matched (green) on card
+    const showMiss = missing.slice(0, 3);
+    const showHave = matched.slice(0, 2);
+    const extraM   = missing.length - showMiss.length;
+    const extraH   = matched.length - showHave.length;
+
+    const pillsMiss = showMiss.map(s => `<span class="gpill miss">${esc(s)}</span>`).join('');
+    const pillsHave = showHave.map(s => `<span class="gpill have">✓ ${esc(s)}</span>`).join('');
+    const extraPill = (extraM > 0 || extraH > 0)
+      ? `<span class="gpill more">+${extraM + extraH} more</span>` : '';
+
+    gapHtml = `
+      <div class="card-gap">
+        <div class="gap-header">
+          <span class="gap-lbl">Skills gap</span>
+          <span class="gap-cov" style="color:${covCol}">${covPct}% covered</span>
+        </div>
+        <div class="gap-bar-wrap">
+          <div class="gap-bar-fill" style="width:${covPct}%;background:${covCol}"></div>
+        </div>
+        <div class="gap-pills">
+          ${pillsMiss}${pillsHave}${extraPill}
+        </div>
+      </div>`;
+  }
+
+  const salary = job.salary && job.salary !== 'Not specified'
+    ? `<div class="card-sal">💰 ${esc(job.salary)}</div>`
+    : `<div class="card-sal na">Salary not specified</div>`;
+
+  card.innerHTML = `
+    <span class="card-src ${src}">${srcLbl}</span>
+    <div class="card-hdr">
+      <div class="card-av">${init}</div>
+      <div class="card-ttls">
+        <div class="card-title">${esc(job.title)}</div>
+        <div class="card-co">${job.company ? esc(job.company) : '—'}</div>
+      </div>
+    </div>
+    ${salary}
+    <div class="card-meta">
+      ${job.location ? `<span>📍 ${esc(job.location)}</span>` : ''}
+      ${job.location && job.remote ? '<span style="color:var(--border)">·</span>' : ''}
+      ${job.remote ? `<span class="card-rem">${esc(job.remote)}</span>` : ''}
+      ${job.time_ago ? `<span>· ${esc(job.time_ago)}</span>` : ''}
+    </div>
+    ${scoresHtml}
+    ${gapHtml}`;
+
+  $('grid').appendChild(card);
+}
+
+// ── Modal ─────────────────────────────────────────────────────────────────────
+function openModal(job) {
+  $('m-title').textContent = job.title   || '—';
+  $('m-co').textContent    = job.company ? 'at ' + job.company : '';
+
+  // Cosine score
+  const cosPct = Math.round((job.cosine || 0) * 100);
+  $('m-cos-num').textContent  = (job.cosine_display || '—') + '%';
+  $('m-cos-num').style.color  = scoreColor(cosPct);
+  $('m-cos-fill').style.width = cosPct + '%';
+
+  // AI match score
+  const hasAI  = typeof job.match_score === 'number' && job.match_score >= 0;
+  const aiBox  = $('m-ai-box');
+  if (hasAI) {
+    const aiPct = Math.round(job.match_score * 100);
+    aiBox.style.display       = '';
+    $('m-ai-num').textContent  = job.match_score_display + '%';
+    $('m-ai-num').style.color  = scoreColor(aiPct);
+    $('m-ai-fill').style.width = aiPct + '%';
+  } else {
+    aiBox.style.display = 'none';
+  }
+
+  // Recommendation
+  const bestPct  = hasAI ? Math.round(job.match_score * 100) : cosPct;
+  const bestDisp = hasAI ? job.match_score_display : job.cosine_display;
+  const scoreTyp = hasAI ? 'AI match (fine-tuned model)' : 'cosine similarity';
+  const rec      = $('m-rec');
+  if (bestPct >= GOOD) {
+    rec.className = 'm-rec good';
+    rec.innerHTML = `<span class="m-rec-icon">✦</span><span>Recommended — <b>${bestDisp}%</b> ${scoreTyp}.</span>`;
+  } else {
+    rec.className = 'm-rec warn';
+    rec.innerHTML = `<span class="m-rec-icon">⚠️</span><span>Below threshold — only <b>${bestDisp}%</b> ${scoreTyp}.</span>`;
+  }
+
+  // Info fields
+  $('m-sal').textContent  = job.salary     || 'Not specified';
+  $('m-loc').textContent  = job.location   || 'Not specified';
+  $('m-rem').textContent  = job.remote     || 'Not specified';
+  $('m-con').textContent  = job.contract   || 'Not specified';
+  $('m-exp').textContent  = job.experience || 'Not specified';
+  $('m-edu').textContent  = job.education  || 'Not specified';
+  $('m-pub').textContent  = job.pub_date   || 'Not specified';
+  const expVal = job.expired || 'No ✅';
+  $('m-expd').textContent = expVal;
+  $('m-expd').className   = 'ival ' + (expVal.includes('Yes') ? 'exp-y' : 'exp-n');
+
+  // ── Skills Gap in modal ──────────────────────────────────────────────────
+  const missing  = job.gap_missing || [];
+  const matched  = job.gap_matched || [];
+  const coverage = job.gap_coverage ?? 1.0;
+  const total    = job.gap_total || 0;
+  const gapSec   = $('m-gap-sec');
+
+  if (total > 0) {
+    gapSec.style.display = '';
+    const covPct = Math.round(coverage * 100);
+    const covCol = covColor(coverage);
+
+    $('m-gap-cov-fill').style.width       = covPct + '%';
+    $('m-gap-cov-fill').style.background  = `linear-gradient(90deg,${covCol},${covCol}cc)`;
+    $('m-gap-cov-txt').textContent        = covPct + '%';
+    $('m-gap-cov-txt').style.color        = covCol;
+
+    // Missing skills
+    if (missing.length > 0) {
+      $('m-gap-miss-row').style.display  = '';
+      $('m-gap-miss-count').textContent  = missing.length;
+      $('m-gap-miss').innerHTML = missing
+        .map(s => `<span class="mpill miss">${esc(s)}</span>`).join('');
+    } else {
+      $('m-gap-miss-row').style.display = 'none';
+    }
+
+    // Matched skills
+    if (matched.length > 0) {
+      $('m-gap-have-row').style.display  = '';
+      $('m-gap-have-count').textContent  = matched.length;
+      $('m-gap-have').innerHTML = matched
+        .map(s => `<span class="mpill have">✓ ${esc(s)}</span>`).join('');
+    } else {
+      $('m-gap-have-row').style.display = 'none';
+    }
+  } else {
+    gapSec.style.display = 'none';
+  }
+
+  // Other pill sections
+  renderPills('m-tags', 'sec-tags', job.tags,       'tag');
+  renderPills('m-req',  'sec-req',  job.skills_req, 'req');
+  renderPills('m-bon',  'sec-bon',  job.skills_bon, 'bon');
+
+  const descSec = $('sec-desc');
+  if (job.description && !['not specified',''].includes((job.description||'').toLowerCase())) {
+    descSec.style.display = '';
+    $('m-desc').textContent = job.description;
+  } else {
+    descSec.style.display = 'none';
+  }
+
+  $('m-apply').href = job.url || '#';
+  $('mbkg').style.display      = 'flex';
+  document.body.style.overflow = 'hidden';
+}
+
+function renderPills(wrapId, secId, csv, cls) {
+  const items = (csv || '').split(',').map(s => s.trim()).filter(Boolean);
+  $(secId).style.display = items.length ? '' : 'none';
+  $(wrapId).innerHTML    = items.map(s => `<span class="pill ${cls}">${esc(s)}</span>`).join('');
+}
+
+function closeModal()  { $('mbkg').style.display = 'none'; document.body.style.overflow = ''; }
+function closeBkg(e)   { if (e.target === $('mbkg')) closeModal(); }
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeModal(); });
+
+// ── Start scan ────────────────────────────────────────────────────────────────
+async function startScan() {
+  const cvText = $('inp-cv').value.trim();
+  if (!cvText || cvText.length < 30) {
+    $('inp-cv').style.borderColor = 'var(--p0)';
+    setTimeout(() => { $('inp-cv').style.borderColor = ''; }, 1500);
+    $('inp-cv').focus();
+    return;
+  }
+
+  if (abortCtrl) abortCtrl.abort();
+  abortCtrl = new AbortController();
+  jobsMap   = {}; jobCount = 0; enrichCount = 0; gridFirstJob = false;
+  scanning  = true;
+
+  $('chip-row').classList.remove('show');
+  $('progress-wrap').classList.add('show');
+  $('results').classList.add('show');
+  $('grid').innerHTML = `
+    <div class="state-card">
+      <div class="state-spinner"><span></span><span></span><span></span></div>
+      <div class="state-ttl">Analyzing your CV</div>
+      <div class="state-sub">Extracting profile → scraping jobs → AI scoring + skills gap.<br>
+        Each card appears fully enriched.</div>
+    </div>`;
+
+  $('scan-btn').disabled    = true;
+  $('scan-btn').textContent = '⏳ Analyzing…';
+  $('enrich-ct').style.display = '';
+  $('n-enr').textContent       = '0';
+
+  setStep('step-title',  'active');
+  setStep('step-struct', '');
+  setStep('step-scrape', '');
+  setStep('step-enrich', '');
+  showSrc('src-ai',  'scanning', 'aijobs.ai');
+  showSrc('src-rok', 'scanning', 'remoteok');
+
+  try {
+    const resp = await fetch('/scan', {
+      method:  'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body:    JSON.stringify({ cv_text: cvText }),
+      signal:  abortCtrl.signal,
+    });
+    if (!resp.ok) throw new Error('HTTP ' + resp.status);
+
+    const reader  = resp.body.getReader();
+    const decoder = new TextDecoder();
+    let buf = '';
+
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      buf += decoder.decode(value, { stream: true });
+      const chunks = buf.split('\n\n');
+      buf = chunks.pop();
+      for (const chunk of chunks) {
+        const line = chunk.trim();
+        if (!line.startsWith('data: ')) continue;
+        let d;
+        try { d = JSON.parse(line.slice(6)); } catch { continue; }
+        handleEvent(d);
+      }
+    }
+  } catch (err) {
+    if (err.name === 'AbortError') return;
+    console.error(err);
+    toast('Connection error — please try again');
+    resetBtn();
+  }
+}
+
+// ── SSE event handler ─────────────────────────────────────────────────────────
+function handleEvent(d) {
+  const ev = d.event;
+
+  if (ev === 'cv_title') {
+    setStep('step-title', 'done-step');
+    setStep('step-struct', 'active');
+    $('chip-role').textContent = d.title || '—';
+    $('chip-row').classList.add('show');
+    $('g-sub').textContent = `Title: "${d.title}" — enriching…`;
+  }
+
+  if (ev === 'cv_structuring') {
+    setStep('step-struct', 'active');
+  }
+
+  if (ev === 'cv_ready') {
+    setStep('step-struct', 'done-step');
+    setStep('step-scrape', 'active');
+    setStep('step-enrich', 'active');
+    if (d.seniority) $('chip-seniority').textContent = d.seniority;
+    if (d.skills) {
+      const short = d.skills.split(',').slice(0, 4).join(', ');
+      $('chip-skills').textContent         = short;
+      $('chip-skills-box').style.display   = '';
+    }
+  }
+
+  // Full enriched card with gap — shown ONCE, complete
+  if (ev === 'job') {
+    jobsMap[d.url] = d;
+    jobCount++;
+    enrichCount++;
+    $('n-enr').textContent = enrichCount;
+    $('g-sub').textContent = enrichCount + ' job' + (enrichCount > 1 ? 's' : '') + ' matched';
+    renderCard(d);
+  }
+
+  if (ev === 'source_done') {
+    const [id, lbl] = d.source === 'aijobs'
+      ? ['src-ai', 'aijobs.ai'] : ['src-rok', 'remoteok'];
+    showSrc(id, 'done-src', lbl);
+  }
+
+  if (ev === 'done') {
+    scanning = false;
+    setStep('step-scrape', 'done-step');
+    setStep('step-enrich', 'done-step');
+    resetBtn();
+
+    const n = jobCount;
+    $('g-sub').textContent = n + ' job' + (n > 1 ? 's' : '') + ' matched — done';
+
+    if (n === 0) {
+      $('grid').innerHTML = `
+        <div class="state-card">
+          <div class="state-icon">🔍</div>
+          <div class="state-ttl">No results</div>
+          <div class="state-sub">No jobs matched your profile this time.<br>
+            Try adjusting your CV title to a more common role.</div>
+        </div>`;
+    }
+    toast('✓ Scan complete — ' + n + ' job' + (n > 1 ? 's' : '') + ' found');
+  }
+}
+
+function resetBtn() {
+  $('scan-btn').disabled    = false;
+  $('scan-btn').textContent = '🔍 Analyze my CV';
+}
+
+function esc(s) {
+  return String(s || '')
+    .replace(/&/g,'&amp;').replace(/</g,'&lt;')
+    .replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+</script>
+</body>
+</html>
